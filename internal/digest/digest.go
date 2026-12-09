@@ -11,6 +11,7 @@ package digest
 import (
 	"context"
 	"strings"
+	"time"
 
 	arkv1 "github.com/arkade-os/arkd/api-spec/protobuf/gen/ark/v1"
 	"github.com/arkade-os/arkd/pkg/client-lib/client"
@@ -20,7 +21,10 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const mismatchName = "DIGEST_MISMATCH"
+const (
+	mismatchName   = "DIGEST_MISMATCH"
+	refreshTimeout = 5 * time.Second
+)
 
 // IsMismatch reports whether err is the server's DIGEST_MISMATCH status.
 func IsMismatch(err error) bool {
@@ -50,6 +54,8 @@ func Refresh(ctx context.Context, c client.Client, err error) {
 	if c == nil || !IsMismatch(err) {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
+	defer cancel()
 	if _, infoErr := c.GetInfo(ctx); infoErr != nil {
 		log.WithError(infoErr).Warn("failed to refresh server digest")
 	}

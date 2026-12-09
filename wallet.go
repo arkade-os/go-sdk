@@ -405,6 +405,10 @@ func (w *wallet) refreshServerDigest(ctx context.Context) error {
 	if c == nil {
 		return ErrNotInitialized
 	}
+	// GetInfo has no deadline of its own. Bound it so a silent arkd cannot
+	// hold Unlock or the transaction listener open.
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	if _, err := c.GetInfo(ctx); err != nil {
 		return err
 	}

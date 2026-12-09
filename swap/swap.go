@@ -719,12 +719,14 @@ func (h *SwapHandler) SettleVHTLCWithClaimPath(
 	}
 
 	topics := getEventTopics(session.vtxos, session.signerSession.GetPublicKey())
-	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(ctx, topics)
+	batchCtx, stopBatch := context.WithCancel(ctx)
+	defer stopBatch()
+	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(batchCtx, topics)
 	if err != nil {
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
-	eventsCh = arkdigest.RelayBatchEvents(ctx, h.arkWallet.Client(), eventsCh)
+	eventsCh = arkdigest.RelayBatchEvents(batchCtx, h.arkWallet.Client(), eventsCh)
 
 	claimHandler, err := newClaimBatchSessionHandler(
 		h.arkWallet,
@@ -775,12 +777,14 @@ func (h *SwapHandler) SettleVhtlcWithRefundPath(
 	}
 
 	topics := getEventTopics(session.vtxos, session.signerSession.GetPublicKey())
-	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(ctx, topics)
+	batchCtx, stopBatch := context.WithCancel(ctx)
+	defer stopBatch()
+	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(batchCtx, topics)
 	if err != nil {
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
-	eventsCh = arkdigest.RelayBatchEvents(ctx, h.arkWallet.Client(), eventsCh)
+	eventsCh = arkdigest.RelayBatchEvents(batchCtx, h.arkWallet.Client(), eventsCh)
 
 	withReceiver := true
 	withoutReceiver := !withReceiver
@@ -847,12 +851,14 @@ func (h *SwapHandler) SettleVHTLCWithCollaborativeRefundPath(
 
 	topics := getEventTopics(session.vtxos, session.signerSession.GetPublicKey())
 
-	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(ctx, topics)
+	batchCtx, stopBatch := context.WithCancel(ctx)
+	defer stopBatch()
+	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(batchCtx, topics)
 	if err != nil {
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
-	eventsCh = arkdigest.RelayBatchEvents(ctx, h.arkWallet.Client(), eventsCh)
+	eventsCh = arkdigest.RelayBatchEvents(batchCtx, h.arkWallet.Client(), eventsCh)
 
 	txid, _, _, _, _, err := client.JoinBatchSession(ctx, eventsCh, handler)
 	if err != nil {

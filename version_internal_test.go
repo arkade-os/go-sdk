@@ -79,6 +79,34 @@ func TestReadSDKVersionFrom(t *testing.T) {
 			want: "v1.4.2",
 		},
 		{
+			name: "SDK dependency is replaced by another version",
+			info: &debug.BuildInfo{
+				Main: debug.Module{Path: "example.com/some/importer"},
+				Deps: []*debug.Module{
+					{
+						Path:    path,
+						Version: "v0.10.0",
+						Replace: &debug.Module{Path: path, Version: "v0.11.0"},
+					},
+				},
+			},
+			want: "v0.11.0",
+		},
+		{
+			name: "SDK dependency is replaced by a local checkout",
+			info: &debug.BuildInfo{
+				Main: debug.Module{Path: "example.com/some/importer"},
+				Deps: []*debug.Module{
+					{
+						Path:    path,
+						Version: "v0.10.0",
+						Replace: &debug.Module{Path: "../go-sdk"},
+					},
+				},
+			},
+			want: "(devel)",
+		},
+		{
 			name: "SDK is a dependency at a pseudo-version",
 			info: &debug.BuildInfo{
 				Main: debug.Module{Path: "example.com/some/importer"},

@@ -48,9 +48,19 @@ func readSDKVersionFrom(info *debug.BuildInfo) string {
 		return "(devel)"
 	}
 	for _, dep := range info.Deps {
-		if dep.Path == modulePath {
-			return dep.Version
+		if dep.Path != modulePath {
+			continue
 		}
+		// A replace directive keeps the required version in dep.Version.
+		// The code actually linked is dep.Replace. A directory replace has
+		// an empty version.
+		if dep.Replace != nil {
+			if dep.Replace.Version != "" {
+				return dep.Replace.Version
+			}
+			return "(devel)"
+		}
+		return dep.Version
 	}
 	return "unknown"
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	arkv1 "github.com/arkade-os/arkd/api-spec/protobuf/gen/ark/v1"
 	"github.com/arkade-os/arkd/pkg/client-lib/client"
@@ -38,7 +39,11 @@ func TestIsMismatch(t *testing.T) {
 			want: true,
 		},
 		{name: "other precondition", err: other.Err(), want: false},
-		{name: "plain text", err: errors.New("DIGEST_MISMATCH (49): invalid digest header"), want: true},
+		{
+			name: "plain text",
+			err:  errors.New("DIGEST_MISMATCH (49): invalid digest header"),
+			want: true,
+		},
 		{name: "unrelated", err: errors.New("connection reset"), want: false},
 	}
 	for _, tc := range cases {
@@ -47,6 +52,17 @@ func TestIsMismatch(t *testing.T) {
 			require.Equal(t, tc.want, IsMismatch(tc.err))
 		})
 	}
+}
+
+func TestRefreshUsesCallerDeadline(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+
+	c := &blockingClient{}
+	Refresh(ctx, c, errors.New("DIGEST_MISMATCH"))
+	require.Equal(t, 1, c.calls)
 }
 
 func TestRefreshSkipsUnrelatedErrors(t *testing.T) {
@@ -89,4 +105,15 @@ type countingClient struct {
 func (c *countingClient) GetInfo(context.Context) (*client.Info, error) {
 	c.calls++
 	return &client.Info{Digest: "abc"}, nil
+}
+
+type blockingClient struct {
+	client.Client
+	calls int
+}
+
+func (c *blockingClient) GetInfo(ctx context.Context) (*client.Info, error) {
+	c.calls++
+	<-ctx.Done()
+	return nil, ctx.Err()
 }
