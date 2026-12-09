@@ -129,8 +129,6 @@ func NewWallet(datadir string, opts ...WalletOption) (Wallet, error) {
 	}
 
 	// Disable underlying finalization of pending txs as we are handling that ourselves.
-	// WithClientVersion must be set here: client-lib reads it when it dials, and
-	// the throwaway client in Init does not survive onto that connection.
 	clientOpts := clientServiceOptions(o.verbose)
 
 	if o.identity == nil {
@@ -164,9 +162,6 @@ func NewWallet(datadir string, opts ...WalletOption) (Wallet, error) {
 	}, nil
 }
 
-// clientServiceOptions is shared by NewWallet and LoadWallet so both dial
-// paths advertise the same SDK version. client-lib only attaches
-// x-sdk-version when this string is non-empty.
 func clientServiceOptions(verbose bool) []clientwallet.ServiceOption {
 	opts := []clientwallet.ServiceOption{
 		clientwallet.WithoutFinalizePendingTxs(),
@@ -215,8 +210,6 @@ func LoadWallet(datadir string, opts ...WalletOption) (Wallet, error) {
 	}
 
 	// Disable underlying finalization of pending txs as we are handling that ourselves.
-	// WithClientVersion must be set here: LoadWallet dials immediately, and an
-	// empty version omits x-sdk-version for the life of the process.
 	clientOpts := clientServiceOptions(o.verbose)
 	var explorerSvc explorer.Explorer
 
@@ -397,16 +390,11 @@ func (w *wallet) Version() string {
 	return Version
 }
 
-// refreshServerDigest calls GetInfo on the transport client. That call is
-// exempt from the server digest guard and is what fills the x-digest cache
-// the client-lib interceptor attaches to later ArkService RPCs.
 func (w *wallet) refreshServerDigest(ctx context.Context) error {
 	c := w.Client()
 	if c == nil {
 		return ErrNotInitialized
 	}
-	// GetInfo has no deadline of its own. Bound it so a silent arkd cannot
-	// hold Unlock or the transaction listener open.
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if _, err := c.GetInfo(ctx); err != nil {
@@ -950,12 +938,6 @@ func (w *wallet) listenForArkTxs(ctx context.Context) {
 		return
 	}
 
-	// Prime again immediately before the long-lived stream. Unlock already
-	// fetched the digest, but contract scan can outlast a server-side rotation.
-	if err := w.refreshServerDigest(ctx); err != nil {
-		log.WithError(err).Warn("failed to refresh server digest before transaction stream")
-	}
-
 	eventChan, closeFunc, err := client.GetTransactionsStream(ctx)
 	if err != nil {
 		log.WithError(err).Error("failed to get transaction stream")
@@ -978,9 +960,6 @@ func (w *wallet) listenForArkTxs(ctx context.Context) {
 				return
 			}
 
-			// client-lib retries FailedPrecondition, including DIGEST_MISMATCH,
-			// about every 5s, but the reconnect dial does not call GetInfo.
-			// Refreshing here makes the next dial send the current digest.
 			if event.Connection != nil && event.Connection.Err != nil {
 				arkdigest.Refresh(ctx, client, event.Connection.Err)
 			}

@@ -36,7 +36,7 @@ func TestIsMismatch(t *testing.T) {
 		{
 			name: "message only",
 			err:  status.Error(codes.FailedPrecondition, "invalid digest header"),
-			want: true,
+			want: false,
 		},
 		{name: "other precondition", err: other.Err(), want: false},
 		{

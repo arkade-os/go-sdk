@@ -51,9 +51,6 @@ func readSDKVersionFrom(info *debug.BuildInfo) string {
 		if dep.Path != modulePath {
 			continue
 		}
-		// A replace directive keeps the required version in dep.Version.
-		// The code actually linked is dep.Replace. A directory replace has
-		// an empty version.
 		if dep.Replace != nil {
 			if dep.Replace.Version != "" {
 				return dep.Replace.Version
@@ -65,8 +62,6 @@ func readSDKVersionFrom(info *debug.BuildInfo) string {
 	return "unknown"
 }
 
-// formatClientVersion builds the x-sdk-version header. A leading "v" is
-// dropped so a module version v0.11.0 is advertised as go-sdk/0.11.0.
 func formatClientVersion(version string) string {
 	version = strings.TrimSpace(strings.TrimPrefix(version, "v"))
 	if version == "" {
