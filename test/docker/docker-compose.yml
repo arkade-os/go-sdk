@@ -126,6 +126,7 @@ services:
       - ARKD_LIVE_STORE_TYPE=redis
       - ARKD_REDIS_URL=redis://redis:6379/0
       - ARKD_SESSION_DURATION=${ARKD_SESSION_DURATION:-30}
+      - ARKD_UNROLLED_VTXO_MIN_EXPIRY_MARGIN=${ARKD_SESSION_DURATION:-30}
     volumes:
       - type: tmpfs
         target: /app/data

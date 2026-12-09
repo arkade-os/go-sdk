@@ -16,7 +16,6 @@ import (
 	"github.com/arkade-os/arkd/pkg/ark-lib/offchain"
 	"github.com/arkade-os/arkd/pkg/ark-lib/script"
 	"github.com/arkade-os/arkd/pkg/ark-lib/tree"
-	"github.com/arkade-os/arkd/pkg/ark-lib/txutils"
 	client "github.com/arkade-os/arkd/pkg/client-lib"
 	"github.com/arkade-os/arkd/pkg/client-lib/identity"
 	"github.com/arkade-os/arkd/pkg/client-lib/indexer"
@@ -381,9 +380,7 @@ func (h *SwapHandler) ClaimVHTLC(
 
 	signTransaction := func(tx *psbt.Packet) (string, error) {
 		// add the preimage to the checkpoint input
-		if err := txutils.SetArkPsbtField(
-			tx, 0, txutils.ConditionWitnessField, wire.TxWitness{preimage},
-		); err != nil {
+		if err := setConditionWitness(tx, 0, wire.TxWitness{preimage}); err != nil {
 			return "", err
 		}
 
@@ -1577,9 +1574,7 @@ func (h *SwapHandler) finalizePendingClaimVHTLCTxs(
 			return "", err
 		}
 
-		if err := txutils.SetArkPsbtField(
-			ptx, 0, txutils.ConditionWitnessField, wire.TxWitness{preimage},
-		); err != nil {
+		if err := setConditionWitness(ptx, 0, wire.TxWitness{preimage}); err != nil {
 			return "", err
 		}
 

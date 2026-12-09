@@ -33,6 +33,32 @@ func checkpointExitScript(cfg clientTypes.Config) []byte {
 	return buf
 }
 
+// setConditionWitness replaces any condition witness already on the input.
+// Signing a server checkpoint a second time otherwise appends the same
+// proprietary key, and the PSBT parser rejects the duplicate.
+func setConditionWitness(tx *psbt.Packet, inputIndex int, witness wire.TxWitness) error {
+	if inputIndex < 0 || inputIndex >= len(tx.Inputs) {
+		return fmt.Errorf(
+			"input index out of bounds %d, len(inputs)=%d", inputIndex, len(tx.Inputs),
+		)
+	}
+
+	unknowns := tx.Inputs[inputIndex].Unknowns
+	kept := make([]*psbt.Unknown, 0, len(unknowns))
+	for _, unknown := range unknowns {
+		existing, err := txutils.ConditionWitnessField.Decode(unknown)
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			continue
+		}
+		kept = append(kept, unknown)
+	}
+	tx.Inputs[inputIndex].Unknowns = kept
+	return txutils.SetArkPsbtField(tx, inputIndex, txutils.ConditionWitnessField, witness)
+}
+
 type pendingTxIntentInput struct {
 	Vtxo             clientTypes.VtxoWithTapTree
 	Closure          script.Closure
