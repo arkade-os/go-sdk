@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	arklib "github.com/arkade-os/arkd/pkg/ark-lib"
@@ -52,6 +53,16 @@ func readSDKVersionFrom(info *debug.BuildInfo) string {
 		}
 	}
 	return "unknown"
+}
+
+// formatClientVersion builds the x-sdk-version header. A leading "v" is
+// dropped so a module version v0.11.0 is advertised as go-sdk/0.11.0.
+func formatClientVersion(version string) string {
+	version = strings.TrimSpace(strings.TrimPrefix(version, "v"))
+	if version == "" {
+		version = "unknown"
+	}
+	return "go-sdk/" + version
 }
 
 func newDefaultHDIdentity(datadir string) (identity.Identity, error) {

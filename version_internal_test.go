@@ -8,6 +8,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestFormatClientVersion(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "go-sdk/0.11.0", formatClientVersion("v0.11.0"))
+	require.Equal(t, "go-sdk/0.11.0", formatClientVersion("0.11.0"))
+	require.Equal(
+		t, "go-sdk/0.0.0-20260513120000-abc1234def56",
+		formatClientVersion("v0.0.0-20260513120000-abc1234def56"),
+	)
+	require.Equal(t, "go-sdk/(devel)", formatClientVersion("(devel)"))
+	require.Equal(t, "go-sdk/unknown", formatClientVersion(""))
+	require.Equal(t, "go-sdk/unknown", formatClientVersion("   "))
+}
+
+func TestHeaderVersionFollowsModuleVersion(t *testing.T) {
+	require.Equal(t, formatClientVersion(Version), HeaderVersion())
+}
+
 func TestReadSDKVersionFrom(t *testing.T) {
 	// modulePath is what the SDK's go.mod declares — both Main and Deps
 	// matches key on it. We pin it explicitly in each fixture rather than

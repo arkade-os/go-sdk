@@ -26,6 +26,7 @@ import (
 	"github.com/arkade-os/go-sdk/contract/handlers"
 	vhtlchandler "github.com/arkade-os/go-sdk/contract/handlers/vhtlc"
 	hdidentity "github.com/arkade-os/go-sdk/identity"
+	arkdigest "github.com/arkade-os/go-sdk/internal/digest"
 	"github.com/arkade-os/go-sdk/swap/boltz"
 	swapstore "github.com/arkade-os/go-sdk/swap/store"
 	"github.com/arkade-os/go-sdk/types"
@@ -723,6 +724,7 @@ func (h *SwapHandler) SettleVHTLCWithClaimPath(
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
+	eventsCh = arkdigest.RelayBatchEvents(ctx, h.arkWallet.Client(), eventsCh)
 
 	claimHandler, err := newClaimBatchSessionHandler(
 		h.arkWallet,
@@ -778,6 +780,7 @@ func (h *SwapHandler) SettleVhtlcWithRefundPath(
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
+	eventsCh = arkdigest.RelayBatchEvents(ctx, h.arkWallet.Client(), eventsCh)
 
 	withReceiver := true
 	withoutReceiver := !withReceiver
@@ -849,6 +852,7 @@ func (h *SwapHandler) SettleVHTLCWithCollaborativeRefundPath(
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
+	eventsCh = arkdigest.RelayBatchEvents(ctx, h.arkWallet.Client(), eventsCh)
 
 	txid, _, _, _, _, err := client.JoinBatchSession(ctx, eventsCh, handler)
 	if err != nil {

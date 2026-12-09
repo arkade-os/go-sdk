@@ -18,7 +18,12 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-const HeaderVersion = "go-sdk/0.10.1"
+// HeaderVersion is the x-sdk-version metadata sent on every ArkService call
+// from this process. It follows Version, so a binary that imported the SDK
+// at v0.11.0 advertises go-sdk/0.11.0 instead of a hardcoded older tag.
+func HeaderVersion() string {
+	return formatClientVersion(Version)
+}
 
 var (
 	defaultExplorerUrl = map[string]string{
@@ -38,10 +43,11 @@ func (w *wallet) Init(
 		return ErrNotInitialized
 	}
 
-	transportClient, err := grpcclient.NewClient(serverUrl, HeaderVersion)
+	transportClient, err := grpcclient.NewClient(serverUrl, HeaderVersion())
 	if err != nil {
 		return err
 	}
+	defer transportClient.Close()
 	info, err := transportClient.GetInfo(ctx)
 	if err != nil {
 		return err
@@ -96,6 +102,17 @@ func (w *wallet) Unlock(ctx context.Context, password string) error {
 
 	if err := w.client.Unlock(ctx, password); err != nil {
 		return err
+	}
+
+	// LoadWallet builds the transport client without calling GetInfo, so its
+	// x-digest cache is empty until something fetches server info. Do that
+	// before any other ArkService call. An empty digest is rejected once the
+	// server requires the header, and a stream that then reconnects retries
+	// the mismatch about every 5s. A failure here is not fatal: Unlock must
+	// still succeed when arkd is briefly unreachable, and the transaction
+	// stream refreshes again before it dials.
+	if err := w.refreshServerDigest(ctx); err != nil {
+		log.WithError(err).Warn("failed to refresh server digest during unlock")
 	}
 
 	cfgData, err := w.client.GetConfigData(ctx)
