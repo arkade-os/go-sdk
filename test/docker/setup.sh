@@ -212,7 +212,7 @@ for _ in {1..30}; do
     sleep 2
 done
 if [ $arkd_admin_ready -ne 1 ]; then
-    dump_compose_diagnostics pgnbxplorer nbxplorer arkd-wallet arkd
+    dump_compose_diagnostics pgnbxplorer nbxplorer redis arkd-signer arkd-wallet arkd
     exit "  ❌ arkd admin API did not become ready"
 fi
 
@@ -233,7 +233,7 @@ else
 fi
 
 if ! wait_for_arkd_wallet_ready; then
-    dump_compose_diagnostics pgnbxplorer nbxplorer arkd-wallet arkd
+    dump_compose_diagnostics pgnbxplorer nbxplorer redis arkd-signer arkd-wallet arkd
     exit "  ❌ arkd wallet did not become ready after unlock (last response: $arkd_status_response)"
 else
     echo "  ✅ wallet ready"
@@ -256,7 +256,7 @@ done
 echo "  ✅ funded onchain with $funded_count BTC"
 
 if ! wait_for_arkd_wallet_ready; then
-    dump_compose_diagnostics pgnbxplorer nbxplorer arkd-wallet arkd
+    dump_compose_diagnostics pgnbxplorer nbxplorer redis arkd-signer arkd-wallet arkd
     exit "  ❌ arkd wallet did not become ready after funding (last response: $arkd_status_response)"
 else
     echo "  ✅ wallet synced"
@@ -264,7 +264,7 @@ fi
 
 echo "setting up covclaimd stack..."
 if ! run_quiet $compose up -d --no-recreate emulator covclaimd; then
-    dump_compose_diagnostics pgnbxplorer nbxplorer arkd-wallet arkd emulator covclaimd
+    dump_compose_diagnostics pgnbxplorer nbxplorer redis arkd-signer arkd-wallet arkd emulator covclaimd
     exit "  ❌ failed to start stack (status=$status) (err=$err)"
 else
     echo "  ✅ stack started"
@@ -289,7 +289,7 @@ for _ in {1..30}; do
     sleep 2
 done
 if [ $covclaimd_ready -ne 1 ]; then
-    dump_compose_diagnostics pgnbxplorer nbxplorer arkd-wallet arkd emulator covclaimd
+    dump_compose_diagnostics pgnbxplorer nbxplorer redis arkd-signer arkd-wallet arkd emulator covclaimd
     exit "  ❌ covclaimd preimage plugin did not become ready (last response: $last_covclaimd_response)"
 else
     echo "  ✅ covclaimd ready"
