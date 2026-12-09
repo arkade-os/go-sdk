@@ -38,4 +38,4 @@ jobs:
           docker image ls -a
           docker ps -a
           docker compose -f test/docker/docker-compose.yml ps
-          docker compose -f test/docker/docker-compose.yml logs --no-color --timestamps pgnbxplorer nbxplorer redis arkd-signer arkd-wallet arkd
+          docker compose -f test/docker/docker-compose.yml logs --no-color --timestamps pgnbxplorer nbxplorer redis arkd-signer arkd-wallet arkd emulator covclaimd

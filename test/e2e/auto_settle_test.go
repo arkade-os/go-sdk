@@ -10,17 +10,17 @@ import (
 	arksdk "github.com/arkade-os/go-sdk"
 )
 
-// regtest is configured with a vtxo lifetime of ~20s (20 blocks at 1s blocktime),
-// so auto-settle should fire ~18s after the vtxo is created (10% margin before expiry).
-// All time bounds in this file derive from that.
+// The test shortens vtxo lifetime to ~20s (20 blocks at 1s blocktime), so
+// auto-settle fires ~18s after the vtxo is created (10% before expiry).
+// The bounds below also cover the following 30s batch session.
 const (
-	// Generous bound for the refresh event so a slow CI run / scheduler
-	// jitter doesn't flake the test. The 90% scheduling target is at ~18s,
-	// so 40s is double the worst case.
-	autoSettleRefreshTimeout = 40 * time.Second
-	// For the disabled-feature case we wait long enough that the scheduled
-	// time would have come and gone if the feature were on.
-	autoSettleDisabledWait = 30 * time.Second
+	// The wallet schedules the refresh at 90% of the 20s vtxo life (~18s).
+	// That misses the round that created the vtxo, whose registration window
+	// is only the first sixth of the 30s session. The next round then takes
+	// up to one full session, so the event can land around 60s.
+	autoSettleRefreshTimeout = 90 * time.Second
+	// Long enough that an enabled wallet would already have refreshed.
+	autoSettleDisabledWait = 75 * time.Second
 )
 
 func TestAutoSettle(t *testing.T) {

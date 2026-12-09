@@ -151,7 +151,9 @@ services:
         target: /app/data
 
   covclaimd:
-    image: ghcr.io/arkade-os/covclaimd:v0.0.1-rc.5
+    build:
+      context: .
+      dockerfile: covclaimd.Dockerfile
     container_name: covclaimd
     restart: unless-stopped
     depends_on:
