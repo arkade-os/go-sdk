@@ -18,7 +18,10 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-const HeaderVersion = "go-sdk/0.10.1"
+// HeaderVersion is the x-sdk-version sent on ArkService calls.
+func HeaderVersion() string {
+	return formatClientVersion(Version)
+}
 
 var (
 	defaultExplorerUrl = map[string]string{
@@ -38,10 +41,11 @@ func (w *wallet) Init(
 		return ErrNotInitialized
 	}
 
-	transportClient, err := grpcclient.NewClient(serverUrl, HeaderVersion)
+	transportClient, err := grpcclient.NewClient(serverUrl, HeaderVersion())
 	if err != nil {
 		return err
 	}
+	defer transportClient.Close()
 	info, err := transportClient.GetInfo(ctx)
 	if err != nil {
 		return err
@@ -96,6 +100,11 @@ func (w *wallet) Unlock(ctx context.Context, password string) error {
 
 	if err := w.client.Unlock(ctx, password); err != nil {
 		return err
+	}
+
+	// LoadWallet has not called GetInfo, so x-digest is still empty.
+	if err := w.refreshServerDigest(ctx); err != nil {
+		log.WithError(err).Warn("failed to refresh server digest during unlock")
 	}
 
 	cfgData, err := w.client.GetConfigData(ctx)

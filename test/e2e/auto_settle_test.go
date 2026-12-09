@@ -10,23 +10,20 @@ import (
 	arksdk "github.com/arkade-os/go-sdk"
 )
 
-// regtest is configured with a vtxo lifetime of ~20s (20 blocks at 1s blocktime),
-// so auto-settle should fire ~18s after the vtxo is created (10% margin before expiry).
-// All time bounds in this file derive from that.
+// Vtxo lifetime stays at the regtest 180s. Auto-settle fires at 90% (~162s),
+// leaving 18s. A batch round lasts one 5s session, and the refresh can miss
+// the round already in progress, so the bounds cover two sessions after that.
 const (
-	// Generous bound for the refresh event so a slow CI run / scheduler
-	// jitter doesn't flake the test. The 90% scheduling target is at ~18s,
-	// so 40s is double the worst case.
-	autoSettleRefreshTimeout = 40 * time.Second
-	// For the disabled-feature case we wait long enough that the scheduled
-	// time would have come and gone if the feature were on.
-	autoSettleDisabledWait = 30 * time.Second
+	autoSettleRefreshTimeout = 200 * time.Second
+	autoSettleDisabledWait   = 190 * time.Second
 )
 
 func TestAutoSettle(t *testing.T) {
-	// to test the auto-settle feature, we first shorten the vtxo tree expiry from 180 blocks
-	// (3 mins with a 1 sec blocktime) to 20 blocks (20s) to wait a maximum reasonable time.
-	setVtxoTreeExpiry(t, 20)
+	// A 20s lifetime expires before the round can collect forfeits: the wallet
+	// then treats the vtxo as recoverable and skips the forfeit, and arkd
+	// fails the batch. 180s leaves 18s after the 90% schedule, enough for the
+	// 5s regtest session even if the in-progress round is missed.
+	setVtxoTreeExpiry(t, 180)
 	t.Cleanup(func() { setVtxoTreeExpiry(t, 180) })
 
 	time.Sleep(time.Second)

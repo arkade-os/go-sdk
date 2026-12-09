@@ -67,9 +67,15 @@ func TestNonInteractiveClaim(t *testing.T) {
 	arkadeScript, err := enforcePayTo(t, receiverPkScript)
 	require.NoError(t, err)
 
+	// The sender key must not be the server key. The refund-without-receiver
+	// leaf is a forfeit closure of (sender, server); arkd rejects that leaf
+	// when the signer pubkey appears twice.
+	vhtlcSender, err := btcec.NewPrivateKey()
+	require.NoError(t, err)
+
 	// Build VHTLC with NIC opts
 	opts := vhtlc.Opts{
-		Sender:       cfg.SignerPubKey, // doesn't matter for NIC claim path
+		Sender:       vhtlcSender.PubKey(),
 		Receiver:     receiverPriv.PubKey(),
 		Server:       cfg.SignerPubKey,
 		PreimageHash: preimageHash,

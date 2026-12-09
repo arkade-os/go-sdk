@@ -16,7 +16,6 @@ import (
 	"github.com/arkade-os/arkd/pkg/ark-lib/offchain"
 	"github.com/arkade-os/arkd/pkg/ark-lib/script"
 	"github.com/arkade-os/arkd/pkg/ark-lib/tree"
-	"github.com/arkade-os/arkd/pkg/ark-lib/txutils"
 	client "github.com/arkade-os/arkd/pkg/client-lib"
 	"github.com/arkade-os/arkd/pkg/client-lib/identity"
 	"github.com/arkade-os/arkd/pkg/client-lib/indexer"
@@ -26,6 +25,7 @@ import (
 	"github.com/arkade-os/go-sdk/contract/handlers"
 	vhtlchandler "github.com/arkade-os/go-sdk/contract/handlers/vhtlc"
 	hdidentity "github.com/arkade-os/go-sdk/identity"
+	arkdigest "github.com/arkade-os/go-sdk/internal/digest"
 	"github.com/arkade-os/go-sdk/swap/boltz"
 	swapstore "github.com/arkade-os/go-sdk/swap/store"
 	"github.com/arkade-os/go-sdk/types"
@@ -380,9 +380,7 @@ func (h *SwapHandler) ClaimVHTLC(
 
 	signTransaction := func(tx *psbt.Packet) (string, error) {
 		// add the preimage to the checkpoint input
-		if err := txutils.SetArkPsbtField(
-			tx, 0, txutils.ConditionWitnessField, wire.TxWitness{preimage},
-		); err != nil {
+		if err := setConditionWitness(tx, 0, wire.TxWitness{preimage}); err != nil {
 			return "", err
 		}
 
@@ -718,11 +716,14 @@ func (h *SwapHandler) SettleVHTLCWithClaimPath(
 	}
 
 	topics := getEventTopics(session.vtxos, session.signerSession.GetPublicKey())
-	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(ctx, topics)
+	batchCtx, stopBatch := context.WithCancel(ctx)
+	defer stopBatch()
+	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(batchCtx, topics)
 	if err != nil {
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
+	eventsCh = arkdigest.RelayBatchEvents(batchCtx, h.arkWallet.Client(), eventsCh)
 
 	claimHandler, err := newClaimBatchSessionHandler(
 		h.arkWallet,
@@ -773,11 +774,14 @@ func (h *SwapHandler) SettleVhtlcWithRefundPath(
 	}
 
 	topics := getEventTopics(session.vtxos, session.signerSession.GetPublicKey())
-	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(ctx, topics)
+	batchCtx, stopBatch := context.WithCancel(ctx)
+	defer stopBatch()
+	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(batchCtx, topics)
 	if err != nil {
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
+	eventsCh = arkdigest.RelayBatchEvents(batchCtx, h.arkWallet.Client(), eventsCh)
 
 	withReceiver := true
 	withoutReceiver := !withReceiver
@@ -844,11 +848,14 @@ func (h *SwapHandler) SettleVHTLCWithCollaborativeRefundPath(
 
 	topics := getEventTopics(session.vtxos, session.signerSession.GetPublicKey())
 
-	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(ctx, topics)
+	batchCtx, stopBatch := context.WithCancel(ctx)
+	defer stopBatch()
+	eventsCh, cancel, err := h.arkWallet.Client().GetEventStream(batchCtx, topics)
 	if err != nil {
 		return "", fmt.Errorf("failed to get event stream: %w", err)
 	}
 	defer cancel()
+	eventsCh = arkdigest.RelayBatchEvents(batchCtx, h.arkWallet.Client(), eventsCh)
 
 	txid, _, _, _, _, err := client.JoinBatchSession(ctx, eventsCh, handler)
 	if err != nil {
@@ -1567,9 +1574,7 @@ func (h *SwapHandler) finalizePendingClaimVHTLCTxs(
 			return "", err
 		}
 
-		if err := txutils.SetArkPsbtField(
-			ptx, 0, txutils.ConditionWitnessField, wire.TxWitness{preimage},
-		); err != nil {
+		if err := setConditionWitness(ptx, 0, wire.TxWitness{preimage}); err != nil {
 			return "", err
 		}
 

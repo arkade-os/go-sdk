@@ -27,6 +27,7 @@ import (
 	"github.com/arkade-os/go-sdk/contract"
 	"github.com/arkade-os/go-sdk/contract/handlers"
 	hdidentity "github.com/arkade-os/go-sdk/identity"
+	arkdigest "github.com/arkade-os/go-sdk/internal/digest"
 	"github.com/arkade-os/go-sdk/scheduler"
 	cronscheduler "github.com/arkade-os/go-sdk/scheduler/gocron"
 	"github.com/arkade-os/go-sdk/store"
@@ -127,13 +128,8 @@ func NewWallet(datadir string, opts ...WalletOption) (Wallet, error) {
 		o.scheduler = nil
 	}
 
-	// Disable underlying finalization of pending txs as we are handling that ourselves
-	clientOpts := []clientwallet.ServiceOption{
-		clientwallet.WithoutFinalizePendingTxs(),
-	}
-	if o.verbose {
-		clientOpts = append(clientOpts, clientwallet.WithVerbose())
-	}
+	// Disable underlying finalization of pending txs as we are handling that ourselves.
+	clientOpts := clientServiceOptions(o.verbose)
 
 	if o.identity == nil {
 		hdIdentity, err := newDefaultHDIdentity(datadir)
@@ -164,6 +160,17 @@ func NewWallet(datadir string, opts ...WalletOption) (Wallet, error) {
 		scheduler:         o.scheduler,
 		customHandlers:    o.customHandlers,
 	}, nil
+}
+
+func clientServiceOptions(verbose bool) []clientwallet.ServiceOption {
+	opts := []clientwallet.ServiceOption{
+		clientwallet.WithoutFinalizePendingTxs(),
+		clientwallet.WithClientVersion(HeaderVersion()),
+	}
+	if verbose {
+		opts = append(opts, clientwallet.WithVerbose())
+	}
+	return opts
 }
 
 func LoadWallet(datadir string, opts ...WalletOption) (Wallet, error) {
@@ -202,14 +209,9 @@ func LoadWallet(datadir string, opts ...WalletOption) (Wallet, error) {
 		o.scheduler = nil
 	}
 
-	// Disable underlying finalization of pending txs as we are handling that ourselves
-	clientOpts := []clientwallet.ServiceOption{
-		clientwallet.WithoutFinalizePendingTxs(),
-	}
+	// Disable underlying finalization of pending txs as we are handling that ourselves.
+	clientOpts := clientServiceOptions(o.verbose)
 	var explorerSvc explorer.Explorer
-	if o.verbose {
-		clientOpts = append(clientOpts, clientwallet.WithVerbose())
-	}
 
 	// client.LoadArkClient defaults to noTracking=true, which leaves the explorer's
 	// listeners field nil. When listenForOnchainTxs calls GetAddressesEvents() it
@@ -386,6 +388,19 @@ func (w *wallet) Dump(ctx context.Context) (string, error) {
 
 func (w *wallet) Version() string {
 	return Version
+}
+
+func (w *wallet) refreshServerDigest(ctx context.Context) error {
+	c := w.Client()
+	if c == nil {
+		return ErrNotInitialized
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if _, err := c.GetInfo(ctx); err != nil {
+		return err
+	}
+	return nil
 }
 
 func (w *wallet) Stop() {
@@ -945,8 +960,15 @@ func (w *wallet) listenForArkTxs(ctx context.Context) {
 				return
 			}
 
+			if event.Connection != nil && event.Connection.Err != nil {
+				arkdigest.Refresh(ctx, client, event.Connection.Err)
+			}
 			if event.Err != nil {
+				arkdigest.Refresh(ctx, client, event.Err)
 				log.WithError(event.Err).Warn("received error in transaction stream")
+				continue
+			}
+			if event.Connection != nil {
 				continue
 			}
 

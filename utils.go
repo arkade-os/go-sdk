@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	arklib "github.com/arkade-os/arkd/pkg/ark-lib"
@@ -47,11 +48,26 @@ func readSDKVersionFrom(info *debug.BuildInfo) string {
 		return "(devel)"
 	}
 	for _, dep := range info.Deps {
-		if dep.Path == modulePath {
-			return dep.Version
+		if dep.Path != modulePath {
+			continue
 		}
+		if dep.Replace != nil {
+			if dep.Replace.Version != "" {
+				return dep.Replace.Version
+			}
+			return "(devel)"
+		}
+		return dep.Version
 	}
 	return "unknown"
+}
+
+func formatClientVersion(version string) string {
+	version = strings.TrimSpace(strings.TrimPrefix(version, "v"))
+	if version == "" {
+		version = "unknown"
+	}
+	return "go-sdk/" + version
 }
 
 func newDefaultHDIdentity(datadir string) (identity.Identity, error) {
